@@ -91,7 +91,15 @@ jobs:
 
             DOCKER_CONTAINER_NAME="${DOCKER_IMAGE_NAME}_app"
             DOCKER_NETWORK_NAME="${{ secrets[format('DOCKER_NETWORK_NAME_{0}', env.APP_ENV)] }}"
+            if [ -z "$DOCKER_NETWORK_NAME" ]; then
+              echo "Error: DOCKER_NETWORK_NAME tidak di-set untuk ${{ env.APP_ENV }}" && exit 1
+            fi
+
             DOCKER_VOLUME_NAME="${{ secrets[format('DOCKER_VOLUME_NAME_{0}', env.APP_ENV)] }}"
+            if [ -z "$DOCKER_VOLUME_NAME" ]; then
+              echo "Error: DOCKER_VOLUME_NAME tidak di-set untuk ${{ env.APP_ENV }}" && exit 1
+            fi
+
             APP_PORT="${{ secrets[format('APP_PORT_{0}', env.APP_ENV)] }}"
 
             # Buat volume jika belum ada (agar SQLite database tidak hilang saat redeploy)
