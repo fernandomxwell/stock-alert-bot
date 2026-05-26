@@ -72,15 +72,14 @@ jobs:
             git checkout ${{ github.ref_name }}
 
             # Buat .env dari secrets — tidak ada .env.PRD/DEV di repo untuk keamanan
-            cat > .env << ENVEOF
-              TELEGRAM_TOKEN=${{ secrets[format('TELEGRAM_TOKEN_{0}', env.APP_ENV)] }}
-              ALLOWED_USERS=${{ secrets[format('ALLOWED_USERS_{0}', env.APP_ENV)] }}
-              PORT=${{ secrets[format('APP_PORT_{0}', env.APP_ENV)] }}
-              MIN_SCORE=${{ vars[format('MIN_SCORE_{0}', env.APP_ENV)] }}
-              COOLDOWN_HOURS=${{ vars[format('COOLDOWN_HOURS_{0}', env.APP_ENV)] }}
-              WEBHOOK_URL=${{ vars[format('WEBHOOK_URL_{0}', env.APP_ENV)] }}
-              DB_PATH=/data/stock_alert.db
-            ENVEOF
+            > .env
+            echo "TELEGRAM_TOKEN=${{ secrets[format('TELEGRAM_TOKEN_{0}', env.APP_ENV)] }}" >> .env
+            echo "ALLOWED_USERS=${{ secrets[format('ALLOWED_USERS_{0}', env.APP_ENV)] }}" >> .env
+            echo "PORT=${{ secrets[format('APP_PORT_{0}', env.APP_ENV)] }}" >> .env
+            echo "MIN_SCORE=${{ vars[format('MIN_SCORE_{0}', env.APP_ENV)] }}" >> .env
+            echo "COOLDOWN_HOURS=${{ vars[format('COOLDOWN_HOURS_{0}', env.APP_ENV)] }}" >> .env
+            echo "WEBHOOK_URL=${{ vars[format('WEBHOOK_URL_{0}', env.APP_ENV)] }}" >> .env
+            echo "DB_PATH=/data/stock_alert.db" >> .env
 
             DOCKER_IMAGE_NAME="${{ secrets[format('DOCKER_IMAGE_NAME_{0}', env.APP_ENV)] }}"
             if [ -z "$DOCKER_IMAGE_NAME" ]; then
