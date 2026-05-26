@@ -1,0 +1,7 @@
+.env
+*.db
+*.db-shm
+*.db-wal
+stock-alert-bot
+__debug_bin
+.DS_Store

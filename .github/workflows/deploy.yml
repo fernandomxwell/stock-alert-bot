@@ -1,0 +1,116 @@
+name: Deploy to VPS
+
+on:
+  push:
+    branches:
+      - main
+      - development
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Determine environment based on branch
+        run: |
+          if [ "${{ github.ref }}" == "refs/heads/main" ]; then
+            echo "APP_ENV=PRD" >> $GITHUB_ENV
+          else
+            echo "APP_ENV=DEV" >> $GITHUB_ENV
+          fi
+
+      - name: Install sshpass
+        if: vars[format('USE_SSH_KEY_{0}', env.APP_ENV)] != 'true'
+        run: sudo apt-get install -y sshpass
+
+      - name: Set up SSH Key
+        if: vars[format('USE_SSH_KEY_{0}', env.APP_ENV)] == 'true'
+        run: |
+          echo "${{ secrets[format('SSH_PRIVATE_KEY_{0}', env.APP_ENV)] }}" > deploy_key.pem
+          chmod 600 deploy_key.pem
+
+      - name: Deploy to VPS
+        env:
+          SSH_HOST: ${{ secrets[format('SSH_HOST_{0}', env.APP_ENV)] }}
+          SSH_USER: ${{ secrets[format('SSH_USER_{0}', env.APP_ENV)] }}
+          SSH_PASSWORD: ${{ secrets[format('SSH_PASSWORD_{0}', env.APP_ENV)] }}
+          USE_SSH_KEY: ${{ vars[format('USE_SSH_KEY_{0}', env.APP_ENV)] }}
+        run: |
+          if [[ "$USE_SSH_KEY" == "true" ]]; then
+            SSH_CMD="ssh -i deploy_key.pem -o StrictHostKeyChecking=no $SSH_USER@$SSH_HOST"
+          else
+            SSH_CMD="sshpass -p \"$SSH_PASSWORD\" ssh -o StrictHostKeyChecking=no $SSH_USER@$SSH_HOST"
+          fi
+
+          eval "$SSH_CMD" << 'EOF'
+            APP_PATH="${{ secrets[format('APP_DIR_{0}', env.APP_ENV)] }}"
+
+            if [ ! -d "$APP_PATH" ]; then
+              echo "Direktori tidak ada, membuat baru..."
+              mkdir -p "$APP_PATH"
+            fi
+
+            cd "$APP_PATH"
+
+            GIT_REPO="https://${{ secrets.GIT_PAT }}:x-oauth-basic@github.com/${{ github.repository }}.git"
+
+            if [ ! -d ".git" ]; then
+              echo "Clone repository..."
+              git clone "$GIT_REPO" .
+            else
+              echo "Pull latest changes..."
+              git remote set-url origin "$GIT_REPO"
+              git pull origin ${{ github.ref_name }}
+            fi
+
+            git checkout ${{ github.ref_name }}
+
+            # Buat .env dari secrets — tidak ada .env.PRD/DEV di repo untuk keamanan
+            cat > .env << ENVEOF
+              TELEGRAM_TOKEN=${{ secrets[format('TELEGRAM_TOKEN_{0}', env.APP_ENV)] }}
+              ALLOWED_USERS=${{ secrets[format('ALLOWED_USERS_{0}', env.APP_ENV)] }}
+              PORT=${{ secrets[format('APP_PORT_{0}', env.APP_ENV)] }}
+              MIN_SCORE=${{ vars[format('MIN_SCORE_{0}', env.APP_ENV)] }}
+              COOLDOWN_HOURS=${{ vars[format('COOLDOWN_HOURS_{0}', env.APP_ENV)] }}
+              WEBHOOK_URL=${{ vars[format('WEBHOOK_URL_{0}', env.APP_ENV)] }}
+              DB_PATH=/data/stock_alert.db
+            ENVEOF
+
+            DOCKER_IMAGE_NAME="${{ secrets[format('DOCKER_IMAGE_NAME_{0}', env.APP_ENV)] }}"
+            if [ -z "$DOCKER_IMAGE_NAME" ]; then
+              echo "Error: DOCKER_IMAGE_NAME tidak di-set untuk ${{ env.APP_ENV }}" && exit 1
+            fi
+
+            echo "Building Docker image..."
+            docker build -t "$DOCKER_IMAGE_NAME" .
+
+            DOCKER_CONTAINER_NAME="${DOCKER_IMAGE_NAME}_app"
+            DOCKER_NETWORK_NAME="${{ secrets[format('DOCKER_NETWORK_NAME_{0}', env.APP_ENV)] }}"
+            DOCKER_VOLUME_NAME="${{ secrets[format('DOCKER_VOLUME_NAME_{0}', env.APP_ENV)] }}"
+            APP_PORT="${{ secrets[format('APP_PORT_{0}', env.APP_ENV)] }}"
+
+            # Buat volume jika belum ada (agar SQLite database tidak hilang saat redeploy)
+            docker volume create "$DOCKER_VOLUME_NAME" 2>/dev/null || true
+
+            echo "Stopping existing container..."
+            docker rm -f "$DOCKER_CONTAINER_NAME" || true
+
+            echo "Starting new container..."
+            docker run -d \
+              --env-file "$APP_PATH/.env" \
+              --name "$DOCKER_CONTAINER_NAME" \
+              --network "$DOCKER_NETWORK_NAME" \
+              -v "${DOCKER_VOLUME_NAME}:/data" \
+              -p "${APP_PORT}:8080" \
+              --restart unless-stopped \
+              "$DOCKER_IMAGE_NAME"
+
+            echo "Deploy selesai! Container: $DOCKER_CONTAINER_NAME"
+            docker ps --filter "name=$DOCKER_CONTAINER_NAME"
+          EOF
