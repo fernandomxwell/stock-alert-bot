@@ -21,6 +21,7 @@ type Config struct {
 	MinScore      int
 	CooldownHours int
 	DBPath        string
+	StooqAPIKey   string
 }
 
 // Load reads configuration from environment and sets App.
@@ -61,6 +62,7 @@ func Load() *Config {
 		MinScore:      envInt("MIN_SCORE", 4),
 		CooldownHours: envInt("COOLDOWN_HOURS", 4),
 		DBPath:        dbPath,
+		StooqAPIKey:   os.Getenv("STOOQ_API_KEY"),
 	}
 	return App
 }

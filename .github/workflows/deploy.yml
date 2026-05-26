@@ -80,6 +80,7 @@ jobs:
             echo "COOLDOWN_HOURS=${{ vars[format('COOLDOWN_HOURS_{0}', env.APP_ENV)] }}" >> .env
             echo "WEBHOOK_URL=${{ vars[format('WEBHOOK_URL_{0}', env.APP_ENV)] }}" >> .env
             echo "DB_PATH=/data/stock_alert.db" >> .env
+            echo "STOOQ_API_KEY=${{ secrets[format('STOOQ_API_KEY_{0}', env.APP_ENV)] }}" >> .env
 
             DOCKER_IMAGE_NAME="${{ secrets[format('DOCKER_IMAGE_NAME_{0}', env.APP_ENV)] }}"
             if [ -z "$DOCKER_IMAGE_NAME" ]; then

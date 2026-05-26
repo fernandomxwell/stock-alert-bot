@@ -111,8 +111,9 @@ func invalidateCrumb() {
 	crumbMu.Unlock()
 }
 
-// fetchOHLCV mengambil data historis 12 bulan dari Yahoo Finance Chart API.
-func fetchOHLCV(ticker string) (*OHLCV, error) {
+// fetchOHLCVYahoo mengambil data historis 12 bulan dari Yahoo Finance Chart API.
+// Catatan: Yahoo Finance memblokir datacenter/VPS IP — gunakan fetchOHLCVStooq untuk server.
+func fetchOHLCVYahoo(ticker string) (*OHLCV, error) {
 	c, err := getCrumb()
 	if err != nil {
 		return nil, err
