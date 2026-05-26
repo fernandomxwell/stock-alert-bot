@@ -1,4 +1,4 @@
-package main
+package config
 
 import (
 	"log"
@@ -9,6 +9,10 @@ import (
 	"github.com/joho/godotenv"
 )
 
+// App is the package-level config instance set by Load().
+var App *Config
+
+// Config holds all application configuration.
 type Config struct {
 	TelegramToken string
 	AllowedUsers  map[int64]bool
@@ -19,7 +23,8 @@ type Config struct {
 	DBPath        string
 }
 
-func loadConfig() *Config {
+// Load reads configuration from environment and sets App.
+func Load() *Config {
 	if err := godotenv.Load(); err != nil {
 		log.Println("No .env file, reading from environment")
 	}
@@ -48,7 +53,7 @@ func loadConfig() *Config {
 		dbPath = "stock_alert.db"
 	}
 
-	return &Config{
+	App = &Config{
 		TelegramToken: token,
 		AllowedUsers:  allowedUsers,
 		WebhookURL:    os.Getenv("WEBHOOK_URL"),
@@ -57,8 +62,10 @@ func loadConfig() *Config {
 		CooldownHours: envInt("COOLDOWN_HOURS", 4),
 		DBPath:        dbPath,
 	}
+	return App
 }
 
+// IsAllowed checks whether a user is allowed to use the bot.
 func (c *Config) IsAllowed(userID int64) bool {
 	if len(c.AllowedUsers) == 0 {
 		return true

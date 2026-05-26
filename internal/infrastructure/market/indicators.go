@@ -1,10 +1,23 @@
-package main
+package market
 
 import "math"
 
-// calcRSI menghitung Relative Strength Index menggunakan Wilder's Smoothing Method.
-// Rumus: RSI = 100 - (100 / (1 + RS)), RS = avgGain / avgLoss
-// Period standar industri = 14 hari.
+// BollingerBands holds upper, middle (SMA), and lower bands.
+type BollingerBands struct {
+	Upper []float64
+	Mid   []float64
+	Lower []float64
+}
+
+// Stochastic holds %K and %D values.
+type Stochastic struct {
+	K []float64
+	D []float64
+}
+
+// calcRSI calculates the Relative Strength Index using Wilder's Smoothing Method.
+// Formula: RSI = 100 - (100 / (1 + RS)), RS = avgGain / avgLoss
+// Standard industry period = 14 days.
 func calcRSI(close []float64, period int) []float64 {
 	n := len(close)
 	rsi := nanSlice(n)
@@ -23,7 +36,7 @@ func calcRSI(close []float64, period int) []float64 {
 		}
 	}
 
-	// Rata-rata awal menggunakan SMA
+	// Initial average using SMA
 	var avgGain, avgLoss float64
 	for i := 1; i <= period; i++ {
 		avgGain += gains[i]
@@ -52,15 +65,8 @@ func calcRSI(close []float64, period int) []float64 {
 	return rsi
 }
 
-// BollingerBands menyimpan upper, middle (SMA), dan lower band.
-type BollingerBands struct {
-	Upper []float64
-	Mid   []float64
-	Lower []float64
-}
-
-// calcBollinger menghitung Bollinger Bands (default: period=20, multiplier=2.0).
-// Upper/Lower = SMA ± (mult × StdDev), mencakup ~95% pergerakan normal.
+// calcBollinger calculates Bollinger Bands (default: period=20, multiplier=2.0).
+// Upper/Lower = SMA ± (mult × StdDev), covering ~95% of normal movement.
 func calcBollinger(close []float64, period int, mult float64) BollingerBands {
 	mid := calcSMA(close, period)
 	n := len(close)
@@ -80,7 +86,7 @@ func calcBollinger(close []float64, period int, mult float64) BollingerBands {
 	return BollingerBands{Upper: upper, Mid: mid, Lower: lower}
 }
 
-// calcSMA menghitung Simple Moving Average.
+// calcSMA calculates the Simple Moving Average.
 func calcSMA(data []float64, period int) []float64 {
 	n := len(data)
 	sma := nanSlice(n)
@@ -94,15 +100,9 @@ func calcSMA(data []float64, period int) []float64 {
 	return sma
 }
 
-// Stochastic menyimpan %K dan %D.
-type Stochastic struct {
-	K []float64
-	D []float64
-}
-
-// calcStochastic menghitung Stochastic Oscillator.
+// calcStochastic calculates the Stochastic Oscillator.
 // %K = (Close - LowestLow) / (HighestHigh - LowestLow) × 100
-// %D = SMA(3) dari %K, digunakan sebagai signal line.
+// %D = SMA(3) of %K, used as the signal line.
 func calcStochastic(high, low, close []float64, kPeriod, dPeriod int) Stochastic {
 	n := len(close)
 	k := nanSlice(n)
@@ -118,7 +118,7 @@ func calcStochastic(high, low, close []float64, kPeriod, dPeriod int) Stochastic
 			}
 		}
 		if hi-lo == 0 {
-			k[i] = 50 // neutral jika tidak ada pergerakan
+			k[i] = 50 // neutral if no movement
 		} else {
 			k[i] = (close[i] - lo) / (hi - lo) * 100
 		}
@@ -126,7 +126,7 @@ func calcStochastic(high, low, close []float64, kPeriod, dPeriod int) Stochastic
 	return Stochastic{K: k, D: calcSMA(k, dPeriod)}
 }
 
-// calcRollingMax menghitung nilai maksimum rolling window (digunakan untuk 52-week high).
+// calcRollingMax calculates the rolling maximum over a window (used for 52-week high).
 func calcRollingMax(data []float64, period int) []float64 {
 	n := len(data)
 	out := nanSlice(n)
@@ -142,7 +142,7 @@ func calcRollingMax(data []float64, period int) []float64 {
 	return out
 }
 
-// calcRollingMin menghitung nilai minimum rolling window (digunakan untuk 52-week low).
+// calcRollingMin calculates the rolling minimum over a window (used for 52-week low).
 func calcRollingMin(data []float64, period int) []float64 {
 	n := len(data)
 	out := nanSlice(n)
@@ -158,7 +158,7 @@ func calcRollingMin(data []float64, period int) []float64 {
 	return out
 }
 
-// last mengembalikan nilai terakhir yang bukan NaN dari sebuah slice.
+// last returns the last non-NaN value from a slice.
 func last(data []float64) float64 {
 	for i := len(data) - 1; i >= 0; i-- {
 		if !math.IsNaN(data[i]) {

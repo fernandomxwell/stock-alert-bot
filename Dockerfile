@@ -11,7 +11,7 @@ RUN go mod download
 COPY . .
 
 # CGO_ENABLED=0 karena modernc.org/sqlite adalah pure Go (tidak butuh CGO)
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o stock-alert-bot .
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o stock-alert-bot ./cmd/bot/main.go
 
 # ---------- RUNTIME STAGE ----------
 FROM alpine:3.21
