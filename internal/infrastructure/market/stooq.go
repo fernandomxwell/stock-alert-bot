@@ -86,7 +86,7 @@ func fetchOHLCVStooq(ticker string) (*OHLCV, error) {
 	}
 
 	type bar struct {
-		date                             time.Time
+		date                            time.Time
 		open, high, low, close_, volume float64
 	}
 

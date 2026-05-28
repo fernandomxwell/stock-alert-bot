@@ -24,6 +24,21 @@ type Server struct {
 	cfg       *config.Config
 }
 
+func registerCommands(bot *tgbotapi.BotAPI) error {
+	cmd := tgbotapi.NewSetMyCommands(
+		tgbotapi.BotCommand{Command: "watch", Description: "Tambah saham ke watchlist (contoh: /watch BBCA TLKM)"},
+		tgbotapi.BotCommand{Command: "unwatch", Description: "Hapus saham dari watchlist"},
+		tgbotapi.BotCommand{Command: "list", Description: "Tampilkan watchlist & skor sinyal saat ini"},
+		tgbotapi.BotCommand{Command: "scan", Description: "Scan manual watchlist sekarang"},
+		tgbotapi.BotCommand{Command: "status", Description: "Analisis detail satu saham (contoh: /status BBCA)"},
+		tgbotapi.BotCommand{Command: "threshold", Description: "Set skor minimum alert (1-15, contoh: /threshold 5)"},
+		tgbotapi.BotCommand{Command: "alerts", Description: "Aktifkan/matikan alert otomatis (/alerts on|off)"},
+		tgbotapi.BotCommand{Command: "help", Description: "Tampilkan bantuan dan daftar perintah"},
+	)
+	_, err := bot.Request(cmd)
+	return err
+}
+
 // Bootstrap loads config, initialises the database and bot, wires dependencies,
 // and returns a ready-to-start Server.
 func Bootstrap() *Server {
@@ -36,6 +51,10 @@ func Bootstrap() *Server {
 		log.Fatalf("Gagal inisialisasi bot: %v", err)
 	}
 	log.Printf("Bot aktif sebagai @%s", bot.Self.UserName)
+
+	if err := registerCommands(bot); err != nil {
+		log.Printf("Gagal register commands: %v", err)
+	}
 
 	container := Build(bot, cfg)
 	container.StockScheduler.Start()
