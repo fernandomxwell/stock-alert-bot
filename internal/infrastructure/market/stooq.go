@@ -16,8 +16,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/fernandomaxwell/stock-alert-bot/internal/config"
 )
 
 // toStooqTicker mengkonversi format ticker Yahoo Finance ke format Stooq.
@@ -28,14 +26,15 @@ func toStooqTicker(ticker string) string {
 	return s + ".id"
 }
 
-// fetchOHLCVStooq mengambil data historis dari Stooq.com via CSV.
-// Memerlukan STOOQ_API_KEY — daftar gratis di https://stooq.com/q/d/?s=bbca.id&get_apikey
-func fetchOHLCVStooq(ticker string) (*OHLCV, error) {
-	apiKey := config.App.StooqAPIKey
-	if apiKey == "" {
-		return nil, fmt.Errorf("STOOQ_API_KEY belum diset — daftar di https://stooq.com/q/d/?s=bbca.id&get_apikey")
+// newStooqFetcher mengembalikan fungsi fetcher yang menggunakan apiKey yang diberikan.
+func newStooqFetcher(apiKey string) func(string) (*OHLCV, error) {
+	return func(ticker string) (*OHLCV, error) {
+		return fetchOHLCVStooq(ticker, apiKey)
 	}
+}
 
+// fetchOHLCVStooq mengambil data historis dari Stooq.com via CSV.
+func fetchOHLCVStooq(ticker, apiKey string) (*OHLCV, error) {
 	stTicker := toStooqTicker(ticker)
 	url := fmt.Sprintf("https://stooq.com/q/d/l/?s=%s&i=d&k=%s", stTicker, apiKey)
 
@@ -43,7 +42,7 @@ func fetchOHLCVStooq(ticker string) (*OHLCV, error) {
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+	req.Header.Set("User-Agent", userAgent)
 
 	resp, err := httpClient.Do(req)
 	if err != nil {
@@ -66,13 +65,12 @@ func fetchOHLCVStooq(ticker string) (*OHLCV, error) {
 	}
 
 	csvReader := csv.NewReader(strings.NewReader(bodyStr))
-	csvReader.FieldsPerRecord = -1 // izinkan jumlah field berbeda antar baris
+	csvReader.FieldsPerRecord = -1
 	records, err := csvReader.ReadAll()
 	if err != nil {
 		return nil, fmt.Errorf("parse CSV gagal: %w", err)
 	}
 
-	// CSV header dari Stooq: Date,Open,High,Low,Close,Volume
 	if len(records) < 2 {
 		return nil, fmt.Errorf("tidak ada data untuk %s", ticker)
 	}
@@ -106,12 +104,12 @@ func fetchOHLCVStooq(ticker string) (*OHLCV, error) {
 		vol, _ := strconv.ParseFloat(r[5], 64)
 
 		if cls == 0 {
-			continue // skip baris tidak valid
+			continue
 		}
 		bars = append(bars, bar{date, open, high, low, cls, vol})
 	}
 
-	if len(bars) < 50 {
+	if len(bars) < minBarsRequired {
 		return nil, fmt.Errorf("data tidak cukup untuk %s: hanya %d bar", ticker, len(bars))
 	}
 
@@ -120,9 +118,9 @@ func fetchOHLCVStooq(ticker string) (*OHLCV, error) {
 		return bars[i].date.Before(bars[j].date)
 	})
 
-	// Batasi ke 252 bar terbaru (~1 tahun trading) setelah diurutkan
-	if len(bars) > 252 {
-		bars = bars[len(bars)-252:]
+	// Batasi ke maxTradingDays bar terbaru (~1 tahun trading) setelah diurutkan
+	if len(bars) > maxTradingDays {
+		bars = bars[len(bars)-maxTradingDays:]
 	}
 
 	ohlcv := &OHLCV{

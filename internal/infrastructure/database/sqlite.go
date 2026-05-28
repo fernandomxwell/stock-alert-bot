@@ -17,6 +17,8 @@ func Init(path string) {
 		log.Fatal(err)
 	}
 	conn.SetMaxOpenConns(1) // SQLite tidak support concurrent writes
+	conn.Exec("PRAGMA journal_mode=WAL")
+	conn.Exec("PRAGMA busy_timeout=5000")
 
 	_, err = conn.Exec(`
 		CREATE TABLE IF NOT EXISTS watchlist (
@@ -37,9 +39,19 @@ func Init(path string) {
 			min_score      INTEGER NOT NULL DEFAULT 4,
 			alerts_enabled INTEGER NOT NULL DEFAULT 1
 		);
+		CREATE TABLE IF NOT EXISTS indicator_docs (
+			key        TEXT PRIMARY KEY,
+			label      TEXT NOT NULL,
+			text       TEXT NOT NULL,
+			sort_order INTEGER NOT NULL DEFAULT 0
+		);
 	`)
 	if err != nil {
 		log.Fatal(err)
+	}
+
+	if err := seedIndicatorDocs(conn); err != nil {
+		log.Fatal("seed indicator_docs:", err)
 	}
 }
 

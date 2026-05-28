@@ -33,6 +33,7 @@ func registerCommands(bot *tgbotapi.BotAPI) error {
 		tgbotapi.BotCommand{Command: "status", Description: "Analisis detail satu saham (contoh: /status BBCA)"},
 		tgbotapi.BotCommand{Command: "threshold", Description: "Set skor minimum alert (1-15, contoh: /threshold 5)"},
 		tgbotapi.BotCommand{Command: "alerts", Description: "Aktifkan/matikan alert otomatis (/alerts on|off)"},
+		tgbotapi.BotCommand{Command: "explain", Description: "Penjelasan setiap indikator teknikal & alasan threshold"},
 		tgbotapi.BotCommand{Command: "help", Description: "Tampilkan bantuan dan daftar perintah"},
 	)
 	_, err := bot.Request(cmd)

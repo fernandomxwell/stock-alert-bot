@@ -2,8 +2,17 @@ package domain
 
 import "time"
 
-// MaxScore is the maximum confluence score achievable.
-const MaxScore = 15
+const (
+	MaxScore    = 15
+	ScoreVeryStrong = 10
+	ScoreStrong     = 7
+	ScoreModerate   = 5
+	ScoreWatch      = 3
+
+	DefaultMinScore = 4
+
+	TickerSuffixIDX = ".JK"
+)
 
 // StockAnalysis holds all data and technical analysis results for a stock.
 type StockAnalysis struct {

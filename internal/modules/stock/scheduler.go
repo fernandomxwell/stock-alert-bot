@@ -7,9 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/robfig/cron/v3"
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
+	"github.com/robfig/cron/v3"
 
+	"github.com/fernandomaxwell/stock-alert-bot/internal/domain"
 	"github.com/fernandomaxwell/stock-alert-bot/internal/modules/stock/dto"
 	"github.com/fernandomaxwell/stock-alert-bot/pkg/numfmt"
 )
@@ -75,7 +76,7 @@ func (s *Scheduler) Stop() {
 
 func (s *Scheduler) sendAlert(chatID int64, text string) {
 	msg := tgbotapi.NewMessage(chatID, text)
-	msg.ParseMode = "Markdown"
+	msg.ParseMode = tgbotapi.ModeMarkdown
 	if _, err := s.bot.Send(msg); err != nil {
 		log.Printf("sendAlert ke %d gagal: %v", chatID, err)
 	}
@@ -111,7 +112,7 @@ func (s *Scheduler) runMorningBriefing() {
 		lines = append(lines, "Status watchlist kamu:\n")
 
 		for _, a := range analyses {
-			name := strings.TrimSuffix(a.Ticker, ".JK")
+			name := strings.TrimSuffix(a.Ticker, domain.TickerSuffixIDX)
 			lines = append(lines, fmt.Sprintf(
 				"%s *%s* — Skor %d | Rp %s (%s)",
 				numfmt.ScoreIcon(a.Score), name, a.Score, numfmt.Price(a.Price), numfmt.Pct(a.PriceChangePct),

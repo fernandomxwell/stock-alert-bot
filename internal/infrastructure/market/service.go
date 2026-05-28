@@ -5,15 +5,44 @@ import (
 	"math"
 	"time"
 
+	"github.com/fernandomaxwell/stock-alert-bot/internal/config"
 	"github.com/fernandomaxwell/stock-alert-bot/internal/domain"
 	"github.com/fernandomaxwell/stock-alert-bot/internal/ports"
 )
 
-type marketService struct{}
+// Indicator thresholds used by the scoring algorithm.
+const (
+	rsiVeryOversold = 20.0
+	rsiOversold     = 30.0
+	rsiNearOversold = 40.0
 
-// NewMarketService creates a new MarketService that fetches data from Yahoo Finance.
-func NewMarketService() ports.MarketService {
-	return &marketService{}
+	bbNearLowerPct = 0.1
+
+	maSmallDiscount  = -5.0
+	maMediumDiscount = -10.0
+	maLargeDiscount  = -20.0
+
+	stochOversold     = 20.0
+	stochNearOversold = 30.0
+
+	volElevated     = 1.5
+	volCapitulation = 2.5
+
+	near52WLow = 10.0
+)
+
+type marketService struct {
+	stooqAPIKey string
+}
+
+// NewMarketService creates a new MarketService. If cfg.StooqAPIKey is set,
+// Stooq is used as the data source; otherwise Yahoo Finance is used.
+func NewMarketService(cfg *config.Config) ports.MarketService {
+	svc := &marketService{stooqAPIKey: cfg.StooqAPIKey}
+	if cfg.StooqAPIKey != "" {
+		fetchOHLCV = newStooqFetcher(cfg.StooqAPIKey)
+	}
+	return svc
 }
 
 // Analyze fetches OHLCV data and computes all technical indicators and scores.
@@ -32,7 +61,7 @@ func (s *marketService) Analyze(ticker string) (*domain.StockAnalysis, error) {
 	ma200 := calcSMA(data.Close, 200)
 	volMA20 := calcSMA(data.Volume, 20)
 
-	period52w := min(252, n)
+	period52w := min(maxTradingDays, n)
 	high52w := calcRollingMax(data.Close, period52w)
 	low52w := calcRollingMin(data.Close, period52w)
 
@@ -74,13 +103,13 @@ func score(a *domain.StockAnalysis) (int, []string) {
 	// --- RSI: 0-3 points ---
 	if !math.IsNaN(a.RSI) {
 		switch {
-		case a.RSI < 20:
+		case a.RSI < rsiVeryOversold:
 			sc += 3
 			signals = append(signals, fmt.Sprintf("🔴 RSI %.1f — sangat oversold", a.RSI))
-		case a.RSI < 30:
+		case a.RSI < rsiOversold:
 			sc += 2
 			signals = append(signals, fmt.Sprintf("🟠 RSI %.1f — oversold", a.RSI))
-		case a.RSI < 40:
+		case a.RSI < rsiNearOversold:
 			sc += 1
 			signals = append(signals, fmt.Sprintf("🟡 RSI %.1f — mendekati oversold", a.RSI))
 		}
@@ -95,7 +124,7 @@ func score(a *domain.StockAnalysis) (int, []string) {
 			case a.Price < a.BBLower:
 				sc += 2
 				signals = append(signals, "🔴 Harga di bawah BB Lower — oversold ekstrem")
-			case bbPct < 0.1:
+			case bbPct < bbNearLowerPct:
 				sc += 1
 				signals = append(signals, fmt.Sprintf("🟡 Mendekati BB Lower (%.0f%%B)", bbPct*100))
 			}
@@ -106,13 +135,13 @@ func score(a *domain.StockAnalysis) (int, []string) {
 	if !math.IsNaN(a.MA50) && a.MA50 > 0 {
 		dist := (a.Price - a.MA50) / a.MA50 * 100
 		switch {
-		case dist < -20:
+		case dist < maLargeDiscount:
 			sc += 3
 			signals = append(signals, fmt.Sprintf("🔴 %.1f%% di bawah MA50 — diskon besar", dist))
-		case dist < -10:
+		case dist < maMediumDiscount:
 			sc += 2
 			signals = append(signals, fmt.Sprintf("🟠 %.1f%% di bawah MA50", dist))
-		case dist < -5:
+		case dist < maSmallDiscount:
 			sc += 1
 			signals = append(signals, fmt.Sprintf("🟡 %.1f%% di bawah MA50", dist))
 		}
@@ -122,10 +151,10 @@ func score(a *domain.StockAnalysis) (int, []string) {
 	if !math.IsNaN(a.MA200) && a.MA200 > 0 {
 		dist := (a.Price - a.MA200) / a.MA200 * 100
 		switch {
-		case dist < -20:
+		case dist < maLargeDiscount:
 			sc += 2
 			signals = append(signals, fmt.Sprintf("🔴 %.1f%% di bawah MA200", dist))
-		case dist < -10:
+		case dist < maMediumDiscount:
 			sc += 1
 			signals = append(signals, fmt.Sprintf("🟠 %.1f%% di bawah MA200", dist))
 		}
@@ -134,10 +163,10 @@ func score(a *domain.StockAnalysis) (int, []string) {
 	// --- Stochastic: 0-2 points ---
 	if !math.IsNaN(a.StochK) {
 		switch {
-		case a.StochK < 20:
+		case a.StochK < stochOversold:
 			sc += 2
 			signals = append(signals, fmt.Sprintf("🔴 Stochastic %%K %.1f — oversold", a.StochK))
-		case a.StochK < 30:
+		case a.StochK < stochNearOversold:
 			sc += 1
 			signals = append(signals, fmt.Sprintf("🟡 Stochastic %%K %.1f", a.StochK))
 		}
@@ -147,10 +176,10 @@ func score(a *domain.StockAnalysis) (int, []string) {
 	if !math.IsNaN(a.VolMA20) && a.VolMA20 > 0 {
 		ratio := a.Volume / a.VolMA20
 		switch {
-		case ratio > 2.5:
+		case ratio > volCapitulation:
 			sc += 2
 			signals = append(signals, fmt.Sprintf("📊 Volume %.1fx rata-rata — capitulation", ratio))
-		case ratio > 1.5:
+		case ratio > volElevated:
 			sc += 1
 			signals = append(signals, fmt.Sprintf("📊 Volume %.1fx rata-rata", ratio))
 		}
@@ -159,7 +188,7 @@ func score(a *domain.StockAnalysis) (int, []string) {
 	// --- 52-Week Low Proximity: 0-1 point ---
 	if !math.IsNaN(a.Low52W) && a.Low52W > 0 {
 		dist := (a.Price - a.Low52W) / a.Low52W * 100
-		if dist < 10 {
+		if dist < near52WLow {
 			sc += 1
 			signals = append(signals, fmt.Sprintf("📉 %.1f%% di atas 52-week low", dist))
 		}
@@ -171,22 +200,15 @@ func score(a *domain.StockAnalysis) (int, []string) {
 // level translates a numeric score to a signal level and action advice.
 func level(sc int) (string, string) {
 	switch {
-	case sc >= 10:
+	case sc >= domain.ScoreVeryStrong:
 		return "🚨 VERY STRONG", "Sinyal sangat kuat! Pertimbangkan alokasi penuh dari RDPU."
-	case sc >= 7:
+	case sc >= domain.ScoreStrong:
 		return "🔴 STRONG", "Sinyal kuat — waktu yang baik untuk entry."
-	case sc >= 5:
+	case sc >= domain.ScoreModerate:
 		return "🟠 MODERATE", "Sinyal cukup — pertimbangkan cicil bertahap (DCA)."
-	case sc >= 3:
+	case sc >= domain.ScoreWatch:
 		return "🟡 WATCH", "Sinyal lemah — pantau lebih lanjut, belum perlu aksi."
 	default:
 		return "⚪ NORMAL", "Belum ada sinyal signifikan."
 	}
-}
-
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
 }

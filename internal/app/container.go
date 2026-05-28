@@ -14,6 +14,7 @@ import (
 type Container struct {
 	WatchlistRepo  ports.WatchlistRepository
 	AlertRepo      ports.AlertRepository
+	IndicatorRepo  ports.IndicatorRepository
 	MarketService  ports.MarketService
 	StockUsecase   *stock.Usecase
 	StockHandler   *stock.Handler
@@ -24,15 +25,17 @@ type Container struct {
 func Build(bot *tgbotapi.BotAPI, cfg *config.Config) *Container {
 	watchlistRepo := repository.NewWatchlistRepository()
 	alertRepo := repository.NewAlertRepository()
-	marketSvc := market.NewMarketService()
+	indicatorRepo := repository.NewIndicatorRepository()
+	marketSvc := market.NewMarketService(cfg)
 
 	stockUsecase := stock.NewUsecase(watchlistRepo, alertRepo, marketSvc, cfg)
-	stockHandler := stock.NewHandler(stockUsecase, bot, cfg)
+	stockHandler := stock.NewHandler(stockUsecase, bot, cfg, indicatorRepo)
 	stockScheduler := stock.NewScheduler(stockUsecase, bot)
 
 	return &Container{
 		WatchlistRepo:  watchlistRepo,
 		AlertRepo:      alertRepo,
+		IndicatorRepo:  indicatorRepo,
 		MarketService:  marketSvc,
 		StockUsecase:   stockUsecase,
 		StockHandler:   stockHandler,

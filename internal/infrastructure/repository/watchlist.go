@@ -54,27 +54,20 @@ func (r *watchlistRepository) GetByUser(userID int64) ([]string, error) {
 }
 
 func (r *watchlistRepository) GetAllUsers() (map[int64][]string, error) {
-	rows, err := r.db.Query("SELECT DISTINCT user_id FROM watchlist")
+	rows, err := r.db.Query("SELECT user_id, ticker FROM watchlist ORDER BY user_id, ticker")
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
-	var userIDs []int64
+	result := make(map[int64][]string)
 	for rows.Next() {
-		var id int64
-		if err := rows.Scan(&id); err != nil {
+		var uid int64
+		var ticker string
+		if err := rows.Scan(&uid, &ticker); err != nil {
 			return nil, err
 		}
-		userIDs = append(userIDs, id)
+		result[uid] = append(result[uid], ticker)
 	}
-
-	result := make(map[int64][]string)
-	for _, uid := range userIDs {
-		tickers, err := r.GetByUser(uid)
-		if err == nil {
-			result[uid] = tickers
-		}
-	}
-	return result, nil
+	return result, rows.Err()
 }

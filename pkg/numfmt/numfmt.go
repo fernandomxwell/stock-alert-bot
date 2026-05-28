@@ -5,6 +5,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"github.com/fernandomaxwell/stock-alert-bot/internal/domain"
 )
 
 // Price formats a price with thousands separator (Indonesian format: 9.500).
@@ -43,13 +45,13 @@ func ChangeEmoji(pct float64) string {
 // ScoreIcon returns an emoji icon based on signal score.
 func ScoreIcon(score int) string {
 	switch {
-	case score >= 10:
+	case score >= domain.ScoreVeryStrong:
 		return "🚨"
-	case score >= 7:
+	case score >= domain.ScoreStrong:
 		return "🔴"
-	case score >= 5:
+	case score >= domain.ScoreModerate:
 		return "🟠"
-	case score >= 3:
+	case score >= domain.ScoreWatch:
 		return "🟡"
 	default:
 		return "⚪"

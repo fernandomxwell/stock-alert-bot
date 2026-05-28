@@ -11,7 +11,7 @@ import (
 
 // AlertMessage formats a concise alert message to send when a signal appears.
 func AlertMessage(a *domain.StockAnalysis) string {
-	name := strings.TrimSuffix(a.Ticker, ".JK")
+	name := strings.TrimSuffix(a.Ticker, domain.TickerSuffixIDX)
 	var sb strings.Builder
 
 	sb.WriteString("🔔 *SINYAL BUY ON WEAKNESS*\n\n")
@@ -32,7 +32,7 @@ func AlertMessage(a *domain.StockAnalysis) string {
 
 // DetailMessage formats a full analysis for the /status command.
 func DetailMessage(a *domain.StockAnalysis) string {
-	name := strings.TrimSuffix(a.Ticker, ".JK")
+	name := strings.TrimSuffix(a.Ticker, domain.TickerSuffixIDX)
 	var sb strings.Builder
 
 	sb.WriteString(fmt.Sprintf("📊 *Analisis Detail: %s*\n\n", name))

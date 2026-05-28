@@ -25,7 +25,7 @@ func (r *alertRepository) GetSettings(userID int64) domain.UserSettings {
 		userID,
 	).Scan(&minScore, &enabled)
 	if err != nil {
-		return domain.UserSettings{UserID: userID, MinScore: 4, AlertsEnabled: true}
+		return domain.UserSettings{UserID: userID, MinScore: domain.DefaultMinScore, AlertsEnabled: true}
 	}
 	return domain.UserSettings{UserID: userID, MinScore: minScore, AlertsEnabled: enabled == 1}
 }
@@ -39,11 +39,15 @@ func (r *alertRepository) SetMinScore(userID int64, score int) error {
 	return err
 }
 
-func (r *alertRepository) SetAlertsEnabled(userID int64, enabled int) error {
+func (r *alertRepository) SetAlertsEnabled(userID int64, enabled bool) error {
+	val := 0
+	if enabled {
+		val = 1
+	}
 	_, err := r.db.Exec(`
-		INSERT INTO user_settings (user_id, min_score, alerts_enabled) VALUES (?, 4, ?)
+		INSERT INTO user_settings (user_id, min_score, alerts_enabled) VALUES (?, ?, ?)
 		ON CONFLICT(user_id) DO UPDATE SET alerts_enabled = excluded.alerts_enabled`,
-		userID, enabled,
+		userID, domain.DefaultMinScore, val,
 	)
 	return err
 }
