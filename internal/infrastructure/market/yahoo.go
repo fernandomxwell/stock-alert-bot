@@ -15,16 +15,20 @@ func yahooEndUnix() int64   { return time.Now().Unix() }
 func yahooStartUnix() int64 { return time.Now().AddDate(-1, 0, 0).Unix() }
 
 type OHLCV struct {
-	Open   []float64
-	High   []float64
-	Low    []float64
-	Close  []float64
-	Volume []float64
+	Open      []float64
+	High      []float64
+	Low       []float64
+	Close     []float64
+	Volume    []float64
+	PrevClose float64 // harga penutupan sesi sebelumnya (dari meta.chartPreviousClose)
 }
 
 type yahooChartResponse struct {
 	Chart struct {
 		Result []struct {
+			Meta struct {
+				ChartPreviousClose float64 `json:"chartPreviousClose"`
+			} `json:"meta"`
 			Indicators struct {
 				Quote []struct {
 					Open   []*float64 `json:"open"`
@@ -154,17 +158,19 @@ func doFetch(ticker, c string) (*OHLCV, error) {
 		return nil, fmt.Errorf("tidak ada data untuk %s", ticker)
 	}
 
-	q := yr.Chart.Result[0].Indicators.Quote[0]
+	result := yr.Chart.Result[0]
+	q := result.Indicators.Quote[0]
 	if len(q.Close) < minBarsRequired {
 		return nil, fmt.Errorf("data tidak cukup: %d bar", len(q.Close))
 	}
 
 	return &OHLCV{
-		Open:   derefSlice(q.Open),
-		High:   derefSlice(q.High),
-		Low:    derefSlice(q.Low),
-		Close:  derefSlice(q.Close),
-		Volume: derefSlice(q.Volume),
+		Open:      derefSlice(q.Open),
+		High:      derefSlice(q.High),
+		Low:       derefSlice(q.Low),
+		Close:     derefSlice(q.Close),
+		Volume:    derefSlice(q.Volume),
+		PrevClose: result.Meta.ChartPreviousClose,
 	}, nil
 }
 

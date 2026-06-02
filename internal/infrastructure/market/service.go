@@ -65,10 +65,15 @@ func (s *marketService) Analyze(ticker string) (*domain.StockAnalysis, error) {
 	high52w := calcRollingMax(data.Close, period52w)
 	low52w := calcRollingMin(data.Close, period52w)
 
+	prevClose := data.PrevClose
+	if prevClose == 0 {
+		prevClose = data.Close[n-2]
+	}
+
 	a := &domain.StockAnalysis{
 		Ticker:    ticker,
 		Price:     data.Close[n-1],
-		PrevClose: data.Close[n-2],
+		PrevClose: prevClose,
 		RSI:       last(rsi),
 		BBUpper:   last(bb.Upper),
 		BBMid:     last(bb.Mid),
