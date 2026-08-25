@@ -1,8 +1,10 @@
 .env
+.env*
 *.db
 *.db-shm
 *.db-wal
 .git
 .github
+.gitignore
 .DS_Store
 stock-alert-bot
